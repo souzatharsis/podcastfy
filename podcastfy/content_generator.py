@@ -162,7 +162,7 @@ class LongFormContentGenerator:
             current_length += sentence_length
             
         if current_chunk:
-            chunks.append('. '.join(current_chunk) + '.')
+            chunks.append('. '.join(current_chunk))
         return chunks
 
     def enhance_prompt_params(self, prompt_params: Dict, 
@@ -240,6 +240,15 @@ class LongFormContentGenerator:
         chunk_size = self.__calculate_chunk_size(input_content)
 
         chunks = self.chunk_content(input_content, chunk_size)
+        if len(chunks) > self.max_num_chunks:
+            boundaries = [
+                index * len(chunks) // self.max_num_chunks
+                for index in range(self.max_num_chunks + 1)
+            ]
+            chunks = [
+                " ".join(chunks[start:end])
+                for start, end in zip(boundaries, boundaries[1:])
+            ]
         conversation_parts = []
         chat_context = input_content
         num_parts = len(chunks)
