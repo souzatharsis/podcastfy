@@ -11,6 +11,7 @@ The project uses a combination of a `.env` file for managing API keys and sensit
    GEMINI_API_KEY=your_gemini_api_key_here
    ELEVENLABS_API_KEY=your_elevenlabs_api_key_here
    OPENAI_API_KEY=your_openai_api_key_here
+   GRADIUM_API_KEY=your_gradium_api_key_here
    ```
 
 ## API Key Requirements
@@ -24,7 +25,7 @@ The API Keys required depend on the model you are using for transcript generatio
 
 - Audio generation (TTS):
   - By default, Podcastfy uses OpenAI TTS. Hence, you need to set `OPENAI_API_KEY`.
-  - Additional supported models are ElevenLabs ('elevenlabs'), Microsoft Edge ('edge') and Google TTS ('gemini'). All but Edge require an API key.
+  - Additional supported models are ElevenLabs ('elevenlabs'), Microsoft Edge ('edge'), Google TTS ('gemini') and Gradium full-duplex TTS ('gradium'). All but Edge require an API key.
 
 > [!Note]
 > Never share your `.env` file or commit it to version control. It contains sensitive information that should be kept private. The `config.yaml` file can be shared and version-controlled as it doesn't contain sensitive data.
@@ -40,6 +41,14 @@ Here's a table showing example configurations:
 | Recommended          | Gemini    | 'geminimulti' (Google) | GEMINI_API_KEY                    |
 
 In our experience, Google's Multispeaker TTS model ('geminimulti') is the best model in terms of quality followed by ElevenLabs which offers great customization (voice options and multilingual capability). Google's multispeaker TTS model is limited to English only and requires an additional set up step.
+
+## Gradium full-duplex TTS
+
+Set `tts_model` to `gradium` and `GRADIUM_API_KEY` in your `.env`. Gradium voices both hosts at the same time, in one session, so each host reacts to the other: hand-overs are tight and listeners can overlap the speaker, as in a real conversation. See Gradium's [full-duplex TTS guide](https://docs.gradium.ai/guides/full-duplex-tts) and the [TTS WebSocket reference](https://docs.gradium.ai/api-reference/endpoint/tts-websocket) for the protocol and session options. Voices, model and session options live under `text_to_speech.gradium` in `conversation_config.yaml`:
+
+- `default_voices.question` / `default_voices.answer`: Gradium voice ids for Person1 and Person2. Any voice from your Gradium library works, including cloned voices.
+- `json_config`: passed as-is to the session setup, for instance `padding_bonus` (pauses within a turn, -0.75 is Gradium's recommendation for podcasts) or `turn_gap` (pause between turns, 0 to 250 in 80 ms steps). Unused keys are reported in Podcastfy's log. `separate_output_streams` is not supported: Podcastfy needs the mixed conversation.
+- `host`: the Gradium API host, `api.gradium.ai` by default. Give the host name only, for instance a regional one; Podcastfy builds the WebSocket URL from it.
 
 ## Setting up Google TTS Model
 
