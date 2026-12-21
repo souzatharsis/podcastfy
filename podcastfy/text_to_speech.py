@@ -15,6 +15,7 @@ from typing import List, Tuple, Optional, Dict, Any
 from pydub import AudioSegment
 
 from .tts.factory import TTSProviderFactory
+from .tts.providers.gradium import GradiumTTS
 from .utils.config import load_config
 from .utils.config_conversation import load_conversation_config
 
@@ -33,7 +34,7 @@ class TextToSpeech:
 
         Args:
                         model (str): The model to use for text-to-speech conversion.
-                                                Options are 'elevenlabs', 'gemini', 'openai', 'edge' or 'geminimulti'. Defaults to 'openai'.
+                                                Options are 'elevenlabs', 'gemini', 'openai', 'edge', 'geminimulti' or 'gradium'. Defaults to 'openai'.
                         api_key (Optional[str]): API key for the selected text-to-speech service.
                         conversation_config (Optional[Dict]): Configuration for conversation settings.
         """
@@ -94,7 +95,14 @@ class TextToSpeech:
 
         try:
 
-            if (
+            # Gradium voices the whole transcript in one session, which is
+            # required for true full-duplex: hosts hear each other only within
+            # a session, which gives natural turn timing, overlaps, and
+            # reactions voiced by the listening host. Voicing turn by turn,
+            # as below, would lose all of that.
+            if isinstance(self.provider, GradiumTTS):
+                self._convert_whole_conversation(cleaned_text, output_file)
+            elif (
                 "multi" in self.provider.model.lower()
             ):  # refactor: We should have instead MultiSpeakerTTS and SingleSpeakerTTS classes
                 provider_config = self._get_provider_config()
@@ -151,6 +159,32 @@ class TextToSpeech:
         except Exception as e:
             logger.error(f"Error converting text to speech: {str(e)}")
             raise
+
+    def _convert_whole_conversation(self, text: str, output_file: str) -> None:
+        """Voice the transcript in one call, for providers that need the full conversation."""
+        provider_config = self._get_provider_config()
+        voices = provider_config.get("default_voices", {})
+        extra = {}
+        for key in ("json_config", "host"):
+            value = provider_config.get(key)
+            if value is not None:
+                # Nested sections are NestedConfig objects, not dicts.
+                extra[key] = value.to_dict() if hasattr(value, "to_dict") else value
+        wav = self.provider.generate_audio(
+            text,
+            voice=voices.get("question"),
+            model=provider_config.get("model"),
+            voice2=voices.get("answer"),
+            ending_message=self.ending_message,
+            **extra,
+        )
+        output_dir = os.path.dirname(output_file)
+        if output_dir:
+            os.makedirs(output_dir, exist_ok=True)
+        AudioSegment.from_file(io.BytesIO(wav), format="wav").export(
+            output_file, format=self.audio_format
+        )
+        logger.info(f"Audio saved to {output_file}")
 
     def _generate_audio_segments(self, text: str, temp_dir: str) -> List[str]:
         """Generate audio segments for each Q&A pair."""

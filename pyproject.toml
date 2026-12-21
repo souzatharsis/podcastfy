@@ -48,6 +48,7 @@ google-cloud-texttospeech = "^2.21.0"
 google-genai = "^1.46.0"
 litellm = "^1.52.0"
 langchain-community = "^0.3.5"
+websockets = ">=13.0"
 
 
 [tool.poetry.group.dev.dependencies]
